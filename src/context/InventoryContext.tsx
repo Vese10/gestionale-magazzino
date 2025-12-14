@@ -1,134 +1,113 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-
-export type Product = {
-  id: number;
-  sku: string;
-  name: string;
-  barcode?: string;
-  qty: number;
-  minQty: number;
-};
+import { InventoryService, Movement, Product } from "@/types/inventory";
+import { LocalInventoryService } from "@/services/LocalInventoryService";
 
 type InventoryContextType = {
   products: Product[];
-  addProduct: (p: Omit<Product, "id">) => void;
-  sellByBarcode: (barcode: string, amount?: number) => boolean;
-  adjustStock: (sku: string, delta: number) => boolean;
-  reloadFromStorage: () => void;
+  loading: boolean;
+  addProduct: (p: Omit<Product, "id">) => Promise<void>;
+  sellByBarcode: (barcode: string, amount?: number) => Promise<boolean>;
+  adjustStock: (sku: string, delta: number) => Promise<boolean>;
+  reloadFromStorage: () => Promise<void>;
+  // New methods
+  updateProduct: (id: number, data: Partial<Product>) => Promise<void>;
+  deleteProduct: (id: number) => Promise<void>;
+  movements: Movement[];
 };
 
 const InventoryContext = createContext<InventoryContextType | null>(null);
 
-const LS_KEY = "gm_inventory_v1";
-
-const initialMock: Product[] = [
-  {
-    id: 1,
-    sku: "A4-80G",
-    name: "Risam A4 80gr",
-    qty: 120,
-    minQty: 50,
-    barcode: "800000000001",
-  },
-  {
-    id: 2,
-    sku: "SPIR-21",
-    name: "Spirali 21mm nere",
-    qty: 18,
-    minQty: 20,
-    barcode: "800000000021",
-  },
-  {
-    id: 3,
-    sku: "COV-A4N",
-    name: "Copertine A4 nere",
-    qty: 8,
-    minQty: 15,
-    barcode: "800000000031",
-  },
-  {
-    id: 4,
-    sku: "TON-B402",
-    name: "Toner Brother B402",
-    qty: 3,
-    minQty: 2,
-    barcode: "800000000041",
-  },
-];
-
 export function InventoryProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
+  const [movements, setMovements] = useState<Movement[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // bootstrap da localStorage o mock
-  useEffect(() => {
+  // Instantiate service once. In a real app this might come from a DI container or env var.
+  const service: InventoryService = useMemo(() => new LocalInventoryService(), []);
+
+  const refresh = async () => {
+    setLoading(true);
     try {
-      const raw = localStorage.getItem(LS_KEY);
-      if (raw) {
-        setProducts(JSON.parse(raw));
-      } else {
-        setProducts(initialMock);
-        localStorage.setItem(LS_KEY, JSON.stringify(initialMock));
-      }
-    } catch {
-      setProducts(initialMock);
+      const [p, m] = await Promise.all([
+        service.getProducts(),
+        service.getMovements(),
+      ]);
+      setProducts(p);
+      setMovements(m);
+    } catch (err) {
+      console.error("Failed to load inventory", err);
+    } finally {
+      setLoading(false);
     }
-  }, []);
+  };
 
-  // persist
+  // Initial load
   useEffect(() => {
-    if (products.length) {
-      localStorage.setItem(LS_KEY, JSON.stringify(products));
-    }
-  }, [products]);
-
-  function nextId(arr: Product[]) {
-    return arr.reduce((max, p) => (p.id > max ? p.id : max), 0) + 1;
-  }
+    refresh();
+  }, [service]);
 
   const api = useMemo<InventoryContextType>(
     () => ({
       products,
-      addProduct: (p) => {
-        setProducts((prev) => {
-          const newP: Product = { id: nextId(prev), ...p };
-          return [...prev, newP];
+      movements,
+      loading,
+      addProduct: async (p) => {
+        await service.addProduct(p);
+        await refresh();
+      },
+      updateProduct: async (id, data) => {
+        await service.updateProduct(id, data);
+        await refresh();
+      },
+      deleteProduct: async (id) => {
+        await service.deleteProduct(id);
+        await refresh();
+      },
+      sellByBarcode: async (barcode, amount = 1) => {
+        const product = products.find((p) => p.barcode === barcode);
+        if (!product) return false;
+
+        const newQty = Math.max(0, product.qty - amount);
+
+        // 1. Update product
+        await service.updateProduct(product.id, { qty: newQty });
+
+        // 2. Record movement
+        if (amount > 0) {
+          await service.recordMovement({
+            sku: product.sku,
+            type: "SALE",
+            quantity: -amount,
+            notes: `Barcode sale: ${barcode}`
+          });
+        }
+
+        await refresh();
+        return true;
+      },
+      adjustStock: async (sku, delta) => {
+        const product = products.find((p) => p.sku === sku);
+        if (!product) return false;
+
+        const newQty = Math.max(0, product.qty + delta);
+
+        await service.updateProduct(product.id, { qty: newQty });
+
+        await service.recordMovement({
+          sku: product.sku,
+          type: delta > 0 ? "RESTOCK" : "ADJUSTMENT",
+          quantity: delta,
+          notes: "Manual adjustment"
         });
+
+        await refresh();
+        return true;
       },
-      sellByBarcode: (barcode, amount = 1) => {
-        let found = false;
-        setProducts((prev) =>
-          prev.map((p) => {
-            if (p.barcode && p.barcode === barcode) {
-              found = true;
-              const newQty = Math.max(0, p.qty - amount);
-              return { ...p, qty: newQty };
-            }
-            return p;
-          })
-        );
-        return found;
-      },
-      adjustStock: (sku, delta) => {
-        let changed = false;
-        setProducts((prev) =>
-          prev.map((p) => {
-            if (p.sku === sku) {
-              changed = true;
-              return { ...p, qty: Math.max(0, p.qty + delta) };
-            }
-            return p;
-          })
-        );
-        return changed;
-      },
-      reloadFromStorage: () => {
-        const raw = localStorage.getItem(LS_KEY);
-        if (raw) setProducts(JSON.parse(raw));
-      },
+      reloadFromStorage: refresh,
     }),
-    [products]
+    [products, movements, loading, service]
   );
 
   return (

@@ -97,9 +97,8 @@ function ContentWithRouting({ children }: { children: React.ReactNode }) {
 
       {/* Drawer mobile (RIGHT) */}
       <div
-        className={`fixed inset-0 z-40 md:hidden ${
-          open ? "pointer-events-auto" : "pointer-events-none"
-        }`}
+        className={`fixed inset-0 z-40 md:hidden ${open ? "pointer-events-auto" : "pointer-events-none"
+          }`}
         aria-hidden={!open}
         onClick={() => setOpen(false)}
       >
@@ -152,18 +151,17 @@ function GlobalModals({
       <AddProductModal
         open={addOpen}
         onClose={onClose}
-        onSubmit={(p) => {
-          addProduct(p);
-          onClose();
+        onSubmit={async (p) => {
+          await addProduct(p);
+          // onClose is handled by the modal itself, or we could handle it here if we changed the modal contract
         }}
       />
       <SellProductModal
         open={sellOpen}
         onClose={onClose}
-        onSubmit={(barcode, qty) => {
-          const ok = sellByBarcode(barcode, qty);
+        onSubmit={async (barcode, qty) => {
+          const ok = await sellByBarcode(barcode, qty);
           if (!ok) alert("Barcode non trovato nel magazzino.");
-          onClose();
         }}
       />
     </>

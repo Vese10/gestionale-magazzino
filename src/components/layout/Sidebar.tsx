@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HiHome, HiArchive, HiChartBar } from "react-icons/hi";
+import { HiHome, HiArchive, HiChartBar, HiClipboardList } from "react-icons/hi";
 import { FaBarcode, FaPlus } from "react-icons/fa";
 import Image from "next/image";
 
 const items = [
   { href: "/", label: "Dashboard", icon: HiHome },
   { href: "/magazzino", label: "Magazzino Generale", icon: HiArchive },
+  { href: "/movimenti", label: "Storico Movimenti", icon: HiClipboardList },
   { href: "/statistiche", label: "Statistiche di vendita", icon: HiChartBar },
 ];
 
@@ -26,8 +27,8 @@ export function Sidebar({
       {/* Header */}
       <div className="p-4 border-b dark:border-gray-800 flex items-center gap-2">
         <Image
-          src="/logo-cartoleria-mazzoni.png"
-          alt="Cartoleria Mazzoni"
+          src="/logo-gestionale-magazzino.svg"
+          alt="Magazzino"
           width={32}
           height={32}
           className="rounded-md object-cover"
@@ -37,7 +38,7 @@ export function Sidebar({
             <div className="text-sm font-semibold leading-tight">
               Gestionale
             </div>
-            <div className="text-[11px] text-gray-500">Copisteria – MVP</div>
+            <div className="text-[11px] text-gray-500">Magazzino</div>
           </div>
         )}
       </div>

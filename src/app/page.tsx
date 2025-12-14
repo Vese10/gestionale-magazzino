@@ -40,6 +40,12 @@ export default function DashboardPage() {
           <FaBoxOpen /> Magazzino
         </a>
         <a
+          href="/movimenti"
+          className="rounded-lg border p-4 text-sm flex items-center justify-center gap-2 hover:bg-gray-50 dark:hover:bg-gray-800"
+        >
+          📋 Movimenti
+        </a>
+        <a
           href="/statistiche"
           className="rounded-lg border p-4 text-sm flex items-center justify-center gap-2 hover:bg-gray-50 dark:hover:bg-gray-800"
         >

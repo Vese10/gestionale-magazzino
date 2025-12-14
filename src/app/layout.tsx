@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import RootLayoutClient from "@/components/layout/RootLayoutClient";
 
 export const metadata: Metadata = {
-  title: "Gestionale Magazzino – Copisteria",
+  title: "Gestionale Magazzino",
   description:
     "MVP Next.js mobile-first per gestione magazzino e sync WooCommerce",
 };

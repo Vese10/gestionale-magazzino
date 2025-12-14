@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Product } from "@/context/InventoryContext";
+import { Product } from "@/types/inventory";
 
 type Props = {
   open: boolean;
